@@ -1,0 +1,91 @@
+-- ####################################################################
+-- #                  DREAM HOME DATABASE SCHEMA                      #
+-- #         Please run the entire script in the order provided.      #
+-- ####################################################################
+
+-- STEP 1: Create independent tables first.
+-- ==========================================
+
+-- Table for Branch details
+CREATE TABLE IF NOT EXISTS Branch (
+    branchNo VARCHAR(4) PRIMARY KEY,
+    street VARCHAR(255) NOT NULL,
+    city VARCHAR(100) NOT NULL,
+    postcode VARCHAR(10) NOT NULL
+);
+
+-- Table for Private Owner details
+CREATE TABLE IF NOT EXISTS PrivateOwner (
+    ownerNo VARCHAR(4) PRIMARY KEY,
+    fName VARCHAR(50) NOT NULL,
+    lName VARCHAR(50) NOT NULL,
+    address TEXT,
+    telNo VARCHAR(20)
+);
+
+-- Table for Client details
+CREATE TABLE IF NOT EXISTS Client (
+    clientNo VARCHAR(4) PRIMARY KEY,
+    fName VARCHAR(50) NOT NULL,
+    lName VARCHAR(50) NOT NULL,
+    telNo VARCHAR(20),
+    prefType VARCHAR(50),
+    maxRent NUMERIC(7, 2)
+);
+
+
+-- STEP 2: Create tables that depend on the tables from Step 1.
+-- =============================================================
+
+-- Table for Staff details (depends on Branch)
+CREATE TABLE IF NOT EXISTS Staff (
+    staffNo VARCHAR(4) PRIMARY KEY,
+    fName VARCHAR(50) NOT NULL,
+    lName VARCHAR(50) NOT NULL,
+    position VARCHAR(50),
+    sex CHAR(1) CHECK (sex IN ('M', 'F')),
+    DOB DATE,
+    salary NUMERIC(8, 2),
+    branchNo VARCHAR(4) NOT NULL,
+    FOREIGN KEY (branchNo) REFERENCES Branch(branchNo) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- Table for Property details (depends on PrivateOwner, Staff, Branch)
+CREATE TABLE IF NOT EXISTS PropertyForRent (
+    propertyNo VARCHAR(4) PRIMARY KEY,
+    street VARCHAR(255) NOT NULL,
+    city VARCHAR(100) NOT NULL,
+    postcode VARCHAR(10) NOT NULL,
+    type VARCHAR(50) CHECK (type IN ('House', 'Flat', 'Bungalow')),
+    rooms SMALLINT,
+    rent NUMERIC(7, 2) NOT NULL,
+    ownerNo VARCHAR(4) NOT NULL,
+    staffNo VARCHAR(4),
+    branchNo VARCHAR(4) NOT NULL,
+    FOREIGN KEY (ownerNo) REFERENCES PrivateOwner(ownerNo) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (staffNo) REFERENCES Staff(staffNo) ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (branchNo) REFERENCES Branch(branchNo) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- Table to manage Client registrations (depends on Client, Branch, Staff)
+CREATE TABLE IF NOT EXISTS Registration (
+    clientNo VARCHAR(4),
+    branchNo VARCHAR(4),
+    staffNo VARCHAR(4),
+    dateJoined DATE,
+    PRIMARY KEY (clientNo, branchNo),
+    FOREIGN KEY (clientNo) REFERENCES Client(clientNo) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (branchNo) REFERENCES Branch(branchNo) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (staffNo) REFERENCES Staff(staffNo) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- Table to record property viewings (depends on Client, PropertyForRent)
+CREATE TABLE IF NOT EXISTS Viewing (
+    clientNo VARCHAR(4),
+    propertyNo VARCHAR(4),
+    viewDate DATE,
+    comments TEXT,
+    PRIMARY KEY (clientNo, propertyNo, viewDate),
+    FOREIGN KEY (clientNo) REFERENCES Client(clientNo) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (propertyNo) REFERENCES PropertyForRent(propertyNo) ON DELETE CASCADE ON UPDATE CASCADE
+);

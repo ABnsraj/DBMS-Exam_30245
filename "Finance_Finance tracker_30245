@@ -1,0 +1,129 @@
+# backend.py
+
+import psycopg2
+from psycopg2 import sql
+import os
+
+# --- Database Connection ---
+def get_db_connection():
+    """Establishes a connection to the PostgreSQL database."""
+    try:
+        conn = psycopg2.connect(
+            dbname="your_db_name",
+            user="your_db_user",
+            password="your_db_password",
+            host="your_db_host",
+            port="your_db_port"
+        )
+        return conn
+    except psycopg2.OperationalError as e:
+        print(f"Error connecting to the database: {e}")
+        return None
+
+# --- CRUD Operations ---
+
+# CREATE
+def create_transaction(type, description, amount, transaction_date):
+    """Inserts a new transaction into the database."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO transactions (type, description, amount, transaction_date) VALUES (%s, %s, %s, %s)",
+                (type, description, amount, transaction_date)
+            )
+            conn.commit()
+        conn.close()
+
+# READ
+def get_transactions(filter_by=None, sort_by='transaction_date', order='DESC'):
+    """Retrieves transactions from the database with optional filtering and sorting."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            query = "SELECT * FROM transactions"
+            if filter_by and filter_by != 'All':
+                query += sql.SQL(" WHERE type = {}").format(sql.Literal(filter_by))
+            
+            # Ensure sort_by is a valid column to prevent SQL injection
+            if sort_by not in ['amount', 'transaction_date']:
+                sort_by = 'transaction_date'
+            
+            query += sql.SQL(" ORDER BY {} {}").format(
+                sql.Identifier(sort_by), 
+                sql.SQL(order)
+            )
+            
+            cur.execute(query)
+            transactions = cur.fetchall()
+        conn.close()
+        return transactions
+    return []
+
+# UPDATE (Not implemented in the UI, but here for completeness)
+def update_transaction(id, type, description, amount, transaction_date):
+    """Updates an existing transaction."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE transactions 
+                SET type = %s, description = %s, amount = %s, transaction_date = %s
+                WHERE id = %s
+                """,
+                (type, description, amount, transaction_date, id)
+            )
+            conn.commit()
+        conn.close()
+
+# DELETE (Not implemented in the UI, but here for completeness)
+def delete_transaction(id):
+    """Deletes a transaction by its ID."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM transactions WHERE id = %s", (id,))
+            conn.commit()
+        conn.close()
+
+# --- Business Insights ---
+
+def get_total_transactions():
+    """Returns the total number of transactions."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM transactions")
+            count = cur.fetchone()[0]
+        conn.close()
+        return count
+    return 0
+
+def get_total_revenue():
+    """Returns the sum of all revenue transactions."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT SUM(amount) FROM transactions WHERE type = 'Revenue'")
+            total = cur.fetchone()[0]
+        conn.close()
+        return total if total else 0
+    return 0
+
+def get_total_expenses():
+    """Returns the sum of all expense transactions."""
+    conn = get_db_connection()
+    if conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT SUM(amount) FROM transactions WHERE type = 'Expense'")
+            total = cur.fetchone()[0]
+        conn.close()
+        return total if total else 0
+    return 0
+
+def get_net_income():
+    """Calculates the net income (Total Revenue - Total Expenses)."""
+    revenue = get_total_revenue()
+    expenses = get_total_expenses()
+    return revenue - expenses

@@ -1,0 +1,75 @@
+# frontend.py
+
+import streamlit as st
+import pandas as pd
+from datetime import date
+import backend as be
+
+# --- App Configuration ---
+st.set_page_config(
+    page_title="Finance Tracker",
+    page_icon="💰",
+    layout="wide"
+)
+
+st.title("💰 Finance: Revenue & Expense Tracker")
+
+# --- Sidebar for Adding New Transactions (CREATE) ---
+with st.sidebar:
+    st.header("Add a New Transaction")
+    with st.form("new_transaction_form", clear_on_submit=True):
+        trans_type = st.selectbox("Type", ["Revenue", "Expense"])
+        trans_description = st.text_area("Description")
+        trans_amount = st.number_input("Amount", min_value=0.01, format="%.2f")
+        trans_date = st.date_input("Transaction Date", date.today())
+        
+        submitted = st.form_submit_button("Add Transaction")
+        if submitted:
+            be.create_transaction(trans_type, trans_description, trans_amount, trans_date)
+            st.success("Transaction added successfully!")
+
+# --- Main Page for Displaying Transactions (READ) ---
+
+# --- Aggregation Metrics ---
+st.header("Dashboard Overview")
+col1, col2, col3 = st.columns(3)
+with col1:
+    st.metric("Total Transactions", f"{be.get_total_transactions():,}")
+with col2:
+    st.metric("Total Revenue", f"${be.get_total_revenue():,.2f}")
+with col3:
+    st.metric("Total Expenses", f"${be.get_total_expenses():,.2f}")
+
+# --- Business Insights ---
+st.header("Business Insights")
+net_income = be.get_net_income()
+
+# Determine color based on net income
+if net_income >= 0:
+    st.success(f"*Net Income: ${net_income:,.2f}*")
+else:
+    st.error(f"*Net Loss: ${net_income:,.2f}*")
+
+st.markdown("---")
+
+# --- Filtering and Sorting ---
+st.header("All Transactions")
+col1, col2, col3 = st.columns(3)
+with col1:
+    filter_type = st.selectbox("Filter by Type", ["All", "Revenue", "Expense"])
+with col2:
+    sort_by = st.selectbox("Sort by", ["transaction_date", "amount"])
+with col3:
+    sort_order = st.radio("Order", ["DESC", "ASC"])
+
+# --- Display Transactions ---
+transactions = be.get_transactions(filter_by=filter_type, sort_by=sort_by, order=sort_order)
+
+if transactions:
+    df = pd.DataFrame(
+        transactions,
+        columns=['ID', 'Type', 'Description', 'Amount', 'Transaction Date']
+    )
+    st.dataframe(df, use_container_width=True)
+else:
+    st.write("No transactions found.")
